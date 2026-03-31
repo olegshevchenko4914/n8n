@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Голосовий перекладач: Російська → Українська</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .language-indicator {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .lang {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+        }
+
+        .lang-flag {
+            font-size: 24px;
+        }
+
+        .arrow {
+            font-size: 24px;
+            color: #667eea;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-record {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-record:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-record.recording {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            animation: pulse 1.5s infinite;
+        }
+
+        .btn-clear {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-clear:hover {
+            background: #e0e0e0;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        .status.idle {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .status.listening {
+            background: #ffeaa7;
+            color: #d63031;
+        }
+
+        .status.processing {
+            background: #74b9ff;
+            color: white;
+        }
+
+        .status.error {
+            background: #ff7675;
+            color: white;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .label {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .browser-support {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Голосовий перекладач</h1>
+        <p class="subtitle">Надиктуйте текст російською — отримайте українською</p>
+
+        <div class="language-indicator">
+            <div class="lang">
+                <span class="lang-flag">🇷🇺</span>
+                <span>Російська (голос)</span>
+            </div>
+            <span class="arrow">→</span>
+            <div class="lang">
+                <span class="lang-flag">🇺🇦</span>
+                <span>Українська (текст)</span>
+            </div>
+        </div>
+
+        <div id="status" class="status idle">
+            Натисніть "Записати" і почніть говорити російською
+        </div>
+
+        <div class="controls">
+            <button id="recordBtn" class="btn-record" onclick="toggleRecording()">
+                <span id="recordIcon">🎤</span>
+                <span id="recordText">Записати</span>
+            </button>
+            <button class="btn-clear" onclick="clearText()">
+                🗑️ Очистити
+            </button>
+        </div>
+
+        <label class="label" for="output">Результат (українською):</label>
+        <textarea id="output" placeholder="Тут з'явиться перекладений текст..." readonly></textarea>
+
+        <div id="browserSupport" class="browser-support" style="display: none;">
+            ⚠️ Ваш браузер може не підтримувати розпізнавання мовлення. Спробуйте Chrome або Edge.
+        </div>
+    </div>
+
+    <script>
+        let recognition = null;
+        let isRecording = false;
+        let russianText = '';
+
+        // Simple Russian to Ukrainian translation dictionary
+        const ruToUaDictionary = {
+            'привет': 'привіт',
+            'здравствуйте': 'доброго дня',
+            'спасибо': 'дякую',
+            'пожалуйста': 'будь ласка',
+            'да': 'так',
+            'нет': 'ні',
+            'хорошо': 'добре',
+            'плохо': 'погано',
+            'как': 'як',
+            'что': 'що',
+            'где': 'де',
+            'когда': 'коли',
+            'почему': 'чому',
+            'кто': 'хто',
+            'меня': 'мене',
+            'тебя': 'тебе',
+            'нас': 'нас',
+            'вас': 'вас',
+            'он': 'він',
+            'она': 'вона',
+            'они': 'вони',
+            'мы': 'ми',
+            'вы': 'ви',
+            'я': 'я',
+            'ты': 'ти',
+            'это': 'це',
+            'тот': 'той',
+            'та': 'та',
+            'то': 'то',
+            'все': 'все',
+            'весь': 'весь',
+            'вся': 'вся',
+            'всё': 'все',
+            'быть': 'бути',
+            'есть': 'є',
+            'был': 'був',
+            'была': 'була',
+            'было': 'було',
+            'будет': 'буде',
+            'делать': 'робити',
+            'сделать': 'зробити',
+            'говорить': 'говорити',
+            'сказать': 'сказати',
+            'знать': 'знати',
+            'думать': 'думати',
+            'понимать': 'розуміти',
+            'видеть': 'бачити',
+            'слышать': 'чути',
+            'идти': 'йти',
+            'ходить': 'ходити',
+            'ехать': 'їхати',
+            'ездить': 'їздити',
+            'работать': 'працювати',
+            'жить': 'жити',
+            'любить': 'любити',
+            'хотеть': 'хотіти',
+            'мочь': 'могти',
+            'нужно': 'потрібно',
+            'надо': 'треба',
+            'можно': 'можна',
+            'нельзя': 'не можна',
+            'большой': 'великий',
+            'маленький': 'маленький',
+            'новый': 'новий',
+            'старый': 'старий',
+            'молодой': 'молодий',
+            'красивый': 'гарний',
+            'хороший': 'хороший',
+            'плохой': 'поганий',
+            'важный': 'важливий',
+            'первый': 'перший',
+            'последний': 'останній',
+            'сегодня': 'сьогодні',
+            'завтра': 'завтра',
+            'вчера': 'вчора',
+            'утро': 'ранок',
+            'день': 'день',
+            'вечер': 'вечір',
+            'ночь': 'ніч',
+            'время': 'час',
+            'год': 'рік',
+            'месяц': 'місяць',
+            'неделя': 'тиждень',
+            'день': 'день',
+            'час': 'година',
+            'минута': 'хвилина',
+            'секунда': 'секунда',
+            'человек': 'людина',
+            'люди': 'люди',
+            'мужчина': 'чоловік',
+            'женщина': 'жінка',
+            'ребенок': 'дитина',
+            'дети': 'діти',
+            'семья': 'сім\'я',
+            'дом': 'будинок',
+            'квартира': 'квартира',
+            'комната': 'кімната',
+            'город': 'місто',
+            'страна': 'країна',
+            'мир': 'світ',
+            'вода': 'вода',
+            'еда': 'їжа',
+            'хлеб': 'хліб',
+            'чай': 'чай',
+            'кофе': 'кава',
+            'молоко': 'молоко',
+            'мясо': 'м\'ясо',
+            'рыба': 'риба',
+            'овощи': 'овочі',
+            'фрукты': 'фрукти',
+            'яблоко': 'яблуко',
+            'машина': 'машина',
+            'автобус': 'автобус',
+            'поезд': 'поїзд',
+            'самолет': 'літак',
+            'дорога': 'дорога',
+            'улица': 'вулиця',
+            'работа': 'робота',
+            'школа': 'школа',
+            'университет': 'університет',
+            'книга': 'книга',
+            'слово': 'слово',
+            'язык': 'мова',
+            'русский': 'російський',
+            'украинский': 'український',
+            'английский': 'англійський',
+            'друг': 'друг',
+            'подруга': 'подруга',
+            'семья': 'родина',
+            'мама': 'мама',
+            'папа': 'тато',
+            'брат': 'брат',
+            'сестра': 'сестра',
+            'сын': 'син',
+            'дочь': 'донька',
+            'отец': 'батько',
+            'мать': 'мати',
+            'деньги': 'гроші',
+            'доллар': 'долар',
+            'евро': 'євро',
+            'гривна': 'гривня',
+            'рубль': 'рубль',
+            'один': 'один',
+            'два': 'два',
+            'три': 'три',
+            'четыре': 'чотири',
+            'пять': 'п\'ять',
+            'шесть': 'шість',
+            'семь': 'сім',
+            'восемь': 'вісім',
+            'девять': 'дев\'ять',
+            'десять': 'десять',
+            'сто': 'сто',
+            'тысяча': 'тисяча',
+            'миллион': 'мільйон',
+            'и': 'і',
+            'или': 'або',
+            'но': 'але',
+            'если': 'якщо',
+            'потому что': 'тому що',
+            'для': 'для',
+            'без': 'без',
+            'с': 'з',
+            'в': 'у',
+            'на': 'на',
+            'из': 'із',
+            'от': 'від',
+            'до': 'до',
+            'за': 'за',
+            'под': 'під',
+            'над': 'над',
+            'перед': 'перед',
+            'после': 'після',
+            'между': 'між',
+            'через': 'через',
+            'о': 'про',
+            'об': 'про',
+            'при': 'при',
+            'по': 'по',
+            'к': 'до',
+            'с': 'зі'
+        };
+
+        // Common endings and patterns for basic translation
+        function translateWord(word) {
+            const lowerWord = word.toLowerCase();
+            
+            // Check direct dictionary first
+            if (ruToUaDictionary[lowerWord]) {
+                return ruToUaDictionary[lowerWord];
+            }
+
+            // Basic pattern-based translations
+            let translated = lowerWord;
+
+            // -ость → -ість
+            translated = translated.replace(/ость$/g, 'ість');
+            
+            // -ый/-ий → -ий
+            translated = translated.replace(/ый$/g, 'ий');
+            
+            // -ая → -а
+            translated = translated.replace(/ая$/g, 'а');
+            
+            // -ое → -е
+            translated = translated.replace(/ое$/g, 'е');
+            
+            // -ие → -ія
+            translated = translated.replace(/ие$/g, 'ія');
+            
+            // -ия → -ія
+            translated = translated.replace(/ия$/g, 'ія');
+            
+            // -ция → -ція
+            translated = translated.replace(/ция$/g, 'ція');
+            
+            // -тие → -ття
+            translated = translated.replace(/тие$/g, 'ття');
+            
+            // -ство → -ство (often same)
+            
+            // -ель → -ель (often same)
+            
+            // Some consonant changes
+            translated = translated.replace(/жн/g, 'жн');
+            translated = translated.replace(/здоров/g, 'здоров');
+            
+            // -ого → -ого (genitive, often similar)
+            
+            // Restore original case
+            if (word[0] === word[0].toUpperCase()) {
+                translated = translated.charAt(0).toUpperCase() + translated.slice(1);
+            }
+
+            return translated;
+        }
+
+        function translateText(text) {
+            // Split by words but preserve punctuation and spaces
+            const tokens = text.match(/\w+|\s+|[^\w\s]/g);
+            if (!tokens) return text;
+
+            return tokens.map(token => {
+                if (/\s+/.test(token)) {
+                    return token; // Preserve whitespace
+                }
+                if (/[^\w]/.test(token)) {
+                    return token; // Preserve punctuation
+                }
+                return translateWord(token);
+            }).join('');
+        }
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                document.getElementById('browserSupport').style.display = 'block';
+                updateStatus('Ваш браузер не підтримує розпізнавання мовлення', 'error');
+                return false;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'ru-RU';
+
+            recognition.onresult = function(event) {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                if (finalTranscript) {
+                    russianText += finalTranscript + ' ';
+                    const translated = translateText(russianText.trim());
+                    document.getElementById('output').value = translated;
+                }
+
+                updateStatus(
+                    finalTranscript ? 'Слухаю...' : 'Поточний результат...', 
+                    'listening'
+                );
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error:', event.error);
+                switch(event.error) {
+                    case 'no-speech':
+                        updateStatus('Мова не виявлена. Спробуйте ще раз.', 'error');
+                        break;
+                    case 'audio-capture':
+                        updateStatus('Не вдалося захопити аудіо. Перевірте мікрофон.', 'error');
+                        break;
+                    case 'not-allowed':
+                        updateStatus('Дозвіл на використання мікрофона не надано.', 'error');
+                        break;
+                    default:
+                        updateStatus('Помилка: ' + event.error, 'error');
+                }
+                isRecording = false;
+                updateButtonState();
+            };
+
+            recognition.onend = function() {
+                if (isRecording) {
+                    try {
+                        recognition.start();
+                    } catch (e) {
+                        isRecording = false;
+                        updateButtonState();
+                    }
+                } else {
+                    updateStatus('Запис завершено', 'idle');
+                    updateButtonState();
+                }
+            };
+
+            return true;
+        }
+
+        function toggleRecording() {
+            if (!recognition) {
+                const initialized = initSpeechRecognition();
+                if (!initialized) return;
+            }
+
+            if (isRecording) {
+                isRecording = false;
+                recognition.stop();
+            } else {
+                isRecording = true;
+                try {
+                    recognition.start();
+                    updateStatus('Слухаю... Говоріть російською', 'listening');
+                } catch (e) {
+                    console.error('Failed to start recognition:', e);
+                    updateStatus('Помилка запуску розпізнавання', 'error');
+                    isRecording = false;
+                }
+            }
+
+            updateButtonState();
+        }
+
+        function updateButtonState() {
+            const btn = document.getElementById('recordBtn');
+            const icon = document.getElementById('recordIcon');
+            const text = document.getElementById('recordText');
+
+            if (isRecording) {
+                btn.classList.add('recording');
+                icon.textContent = '⏹️';
+                text.textContent = 'Зупинити';
+            } else {
+                btn.classList.remove('recording');
+                icon.textContent = '🎤';
+                text.textContent = 'Записати';
+            }
+        }
+
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = 'status ' + type;
+        }
+
+        function clearText() {
+            russianText = '';
+            document.getElementById('output').value = '';
+            updateStatus('Натисніть "Записати" і почніть говорити російською', 'idle');
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', function() {
+            initSpeechRecognition();
+        });
+    </script>
+</body>
+</html>
